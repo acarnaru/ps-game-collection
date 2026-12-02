@@ -37,9 +37,12 @@ function linkNoTrophies(text){
 
 function includedGameHtml(raw){
     const text = String(raw ?? "");
-    const marked = text.match(/^\*\s*([^()]+?)(\s*(?:\(.*)?)$/);
+    const marked = text.match(/^([*#])\s*([^()]+?)(\s*(?:\(.*)?)$/);
     if (!marked) return linkNoTrophies(escapeHtml(text));
-    return `<span class="included-digital">${escapeHtml(marked[1])}</span>${linkNoTrophies(escapeHtml(marked[2]))}`;
+    const isCinematic = marked[1] === "#";
+    const cssClass = isCinematic ? "included-cinematic" : "included-digital";
+    const tip = isCinematic ? "Cinematic Content" : "Digital Download";
+    return `<span class="${cssClass}" tabindex="0" data-tip="${tip}">${escapeHtml(marked[2])}</span>${linkNoTrophies(escapeHtml(marked[3]))}`;
 }
 
 function additionalInfoHtml(raw, gameCtx){
@@ -579,9 +582,26 @@ positionGenreTooltip();
 }
 
 function hideGenreTooltip(){
-if (!genreTooltipEl) return;
-genreTooltipEl.classList.remove("show");
+if (genreTooltipEl) {
+    genreTooltipEl.classList.remove("show");
+    genreTooltipEl.textContent = "";
+}
 genreTooltipTarget = null;
+}
+
+// Remove a tooltip before changing the game: detached or focused targets
+// cannot reliably emit mouseout/focusout after their DOM nodes disappear.
+function resetGameTooltips(){
+    hideGenreTooltip();
+    const active = document.activeElement;
+    if (active?.matches?.("[data-tip]") && document.querySelector("main")?.contains(active)) {
+        active.blur();
+    }
+    // Removing the overlay also cancels any pending opacity transition.
+    if (genreTooltipEl) {
+        genreTooltipEl.remove();
+        genreTooltipEl = null;
+    }
 }
 
 function bindGenreTooltipHandlers(){
@@ -593,28 +613,37 @@ window.addEventListener("resize", () => {
     if (genreTooltipTarget) positionGenreTooltip();
 });
 
+// Also clean up when any future dynamically rendered section removes its
+// currently hovered tooltip target without going through renderGame().
+const main = document.querySelector("main");
+if (main && typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => {
+        if (genreTooltipTarget && !genreTooltipTarget.isConnected) resetGameTooltips();
+    }).observe(main, { childList: true, subtree: true });
+}
+
 document.addEventListener("mouseover", (event) => {
-    const target = event.target.closest(".genre-abbr");
+    const target = event.target.closest("[data-tip]");
     if (!target) return;
     showGenreTooltip(target);
 });
 
 document.addEventListener("mouseout", (event) => {
     if (!genreTooltipTarget) return;
-    const leaving = event.target.closest(".genre-abbr");
+    const leaving = event.target.closest("[data-tip]");
     if (!leaving || leaving !== genreTooltipTarget) return;
     hideGenreTooltip();
 });
 
 document.addEventListener("focusin", (event) => {
-    const target = event.target.closest(".genre-abbr");
+    const target = event.target.closest("[data-tip]");
     if (!target) return;
     showGenreTooltip(target);
 });
 
 document.addEventListener("focusout", (event) => {
     if (!genreTooltipTarget) return;
-    const leaving = event.target.closest(".genre-abbr");
+    const leaving = event.target.closest("[data-tip]");
     if (!leaving || leaving !== genreTooltipTarget) return;
     hideGenreTooltip();
 });
@@ -671,6 +700,8 @@ function renderGameArtwork(game) {
 }
 
 async function renderGame(key){
+// Reset all tooltip state before replacing any game-specific DOM content.
+resetGameTooltips();
 let game = byKey.get(key);
 if (!game) {
     const firstKey = keysSorted[0] || "";

@@ -48,6 +48,12 @@
     text-align: left;
   }
 
+  .site-title {
+    font-size: clamp(16px, 4.5vw, 20px);
+    padding: 12px 10px 6px;
+    line-height: 1.2;
+  }
+
   .subtitle {
     font-size: 11.5px;
     letter-spacing: .25px;
@@ -79,7 +85,7 @@
     min-width: 0;
   }
 
-  .topbar-2 .search a.btn {
+  .topbar-2 .search a.action-btn {
     grid-column: 3;
     grid-row: 2;
     justify-self: end;

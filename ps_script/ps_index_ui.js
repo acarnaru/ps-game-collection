@@ -66,6 +66,21 @@ sortSelect.replaceChildren(
 const values = new Set(opts.map(o => o.value));
 if (!values.has(state.brand)) state.brand = "All";
 sortSelect.value = state.brand;
+
+const deviceArrow = document.getElementById("deviceSort");
+if (deviceArrow) {
+    deviceArrow.textContent = (state.deviceDir === "asc") ? "▼" : "▲";
+    deviceArrow.setAttribute("aria-label", `Toggle device sort (currently ${state.deviceDir === "asc" ? "ascending" : "descending"})`);
+    if (!deviceArrow.dataset.bound) {
+        deviceArrow.dataset.bound = "1";
+        deviceArrow.addEventListener("click", () => {
+            state.deviceDir = (state.deviceDir === "asc") ? "desc" : "asc";
+            deviceArrow.textContent = (state.deviceDir === "asc") ? "▼" : "▲";
+            deviceArrow.setAttribute("aria-label", `Toggle device sort (currently ${state.deviceDir === "asc" ? "ascending" : "descending"})`);
+            renderHardware();
+        });
+    }
+}
 }
 
 function updateModeUI() {
@@ -223,7 +238,7 @@ if (savedCatalogue) {
     for (const key of ["platforms", "hardwarePlatforms", "formats", "hardwareCats", "letters"]) {
         if (Array.isArray(savedCatalogue.filters[key])) state[key] = new Set(savedCatalogue.filters[key]);
     }
-    for (const key of ["q", "genre", "brand", "titleDir"]) {
+    for (const key of ["q", "genre", "brand", "titleDir", "deviceDir"]) {
         if (typeof savedCatalogue.filters[key] === "string") state[key] = savedCatalogue.filters[key];
     }
     switchEl.checked = savedCatalogue.hardware;

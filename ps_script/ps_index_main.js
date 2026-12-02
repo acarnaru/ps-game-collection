@@ -53,7 +53,8 @@ hardwareCats: new Set(["Console","VR","Controller","Headphone","Other"]),
 letters: new Set(),
 brand: "All",
 genre: "All",
-titleDir: "asc"
+titleDir: "asc",
+deviceDir: "asc"
 };
 
 function norm(s) { return (s || "").toString().toLowerCase(); }
@@ -311,27 +312,27 @@ function bindGenreTooltipHandlers(){
     });
 
     document.addEventListener("mouseover", (event) => {
-        const target = event.target.closest(".genre-abbr");
+        const target = event.target.closest("[data-tip]");
         if (!target) return;
         showGenreTooltip(target);
     });
 
     document.addEventListener("mouseout", (event) => {
         if (!genreTooltipTarget) return;
-        const leaving = event.target.closest(".genre-abbr");
+        const leaving = event.target.closest("[data-tip]");
         if (!leaving || leaving !== genreTooltipTarget) return;
         hideGenreTooltip();
     });
 
     document.addEventListener("focusin", (event) => {
-        const target = event.target.closest(".genre-abbr");
+        const target = event.target.closest("[data-tip]");
         if (!target) return;
         showGenreTooltip(target);
     });
 
     document.addEventListener("focusout", (event) => {
         if (!genreTooltipTarget) return;
-        const leaving = event.target.closest(".genre-abbr");
+        const leaving = event.target.closest("[data-tip]");
         if (!leaving || leaving !== genreTooltipTarget) return;
         hideGenreTooltip();
     });
@@ -360,11 +361,14 @@ function includedGamesCell(items) {
 
     const lis = items.map(x => {
         const text = String(x ?? "");
-        const marked = text.match(/^\*\s*([^()]+?)(\s*(?:\(.*)?)$/);
+        const marked = text.match(/^([*#])\s*([^()]+?)(\s*(?:\(.*)?)$/);
 
         if (!marked) return `<li>${linkNoTrophies(escapeHtml(text))}</li>`;
 
-        return `<li><span class="included-digital">${escapeHtml(marked[1])}</span>${linkNoTrophies(escapeHtml(marked[2]))}</li>`;
+        const isCinematic = marked[1] === "#";
+        const cssClass = isCinematic ? "included-cinematic" : "included-digital";
+        const tip = isCinematic ? "Cinematic Content" : "Digital Download";
+        return `<li><span class="${cssClass}" tabindex="0" data-tip="${tip}">${escapeHtml(marked[2])}</span>${linkNoTrophies(escapeHtml(marked[3]))}</li>`;
     }).join("");
 
     return `<ul class="stack">${lis}</ul>`;
@@ -468,7 +472,7 @@ return text.replace(
 );
 }
 
-const NOTE_NO_LINK = new Set(["64GB Memory Card", "320GB HDD", "1TB HDD", "1TB SSD", "8TB SSD", "Arcade Stick", "Back-Button Attachment", "Controller Adapter", "Cooler", "Digital", "Disc Drive", "Driving Wheel", "Flight Stick", "Game Tablet", "Gamepad", "Gamepad & Mouse Combo", "Gaming Chair", "Gear Shifter", "Gun Accessory", "Horizontal Stand", "Keypad", "Keypad & Mouse Combo", "Modular", "Pack of 2", "Remote Controller", "RGB", "USB Adapter", "Vertical Stand", "Webcam", "Wired", "Wireless", "x"]);
+const NOTE_NO_LINK = new Set(["64GB Memory Card", "320GB HDD", "1TB HDD", "1TB SSD", "8TB SSD", "Arcade Stick", "Back-Button Attachment", "Charger", "Controller Adapter", "Cooler", "Digital", "Disc Drive", "Driving Wheel", "Flight Stick", "Game Tablet", "Gamepad", "Gamepad & Mouse Combo", "Gaming Chair", "Gear Shifter", "Gun Accessory", "Hitbox", "Horizontal Stand", "Keypad", "Keypad & Mouse Combo", "Modular", "Pack of 2", "Remote Controller", "RGB", "USB Adapter", "Vertical Stand", "Webcam", "Wired", "Wireless", "x"]);
 
 const MORE_INFO_SKY_TITLES = new Set([
 "Skylanders: Giants",
@@ -603,12 +607,12 @@ function renderHardware() {
         includesAnyHardware(r, q)
         );
 
-rows.sort((a,b) => cmp(a,b,"device"));
+rows.sort((a,b) => cmp(a,b,"device") * (state.deviceDir === "asc" ? 1 : -1));
 
 const tbody = document.getElementById("tbodyHardware");
 tbody.innerHTML = rows.map(r => `
     <tr>
-    <td class="col-device" data-label="Device"><a class="hard-link" href="ps_game/ps_hard.html#${encodeURIComponent(r.id ? "hardware:" + String(r.id).trim() : [r.device, (r.platform || ""), r.brand, (r.category || "")].join("||"))}">${escapeHtml(r.device)}</a></td>
+    <td class="col-device" data-label="Device"><a class="hard-link" href="ps_game/ps_hard.html#${encodeURIComponent(r.id ? "hardware:" + String(r.id).trim() : [r.device, (r.platform || ""), r.brand, (r.category || ""), r.colour || ""].join("||"))}">${escapeHtml(r.device)}</a></td>
     <td class="col-platform" data-label="Platform">${listCell(asArray(r.platform))}</td>
     <td class="col-brand" data-label="Brand">${manufacturerLinkHtml(r.brand)}</td>
     <td class="col-colour" data-label="Colour">${escapeHtml(r.colour || "—")}</td>
@@ -659,6 +663,7 @@ state.letters.clear();
 state.genre = "All";
 state.brand = "All";
 state.titleDir = "asc";
+state.deviceDir = "asc";
 
 if (isHardware) setHardwareDropdown();
 else setGamesDropdown();

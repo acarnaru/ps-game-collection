@@ -54,20 +54,24 @@ return s ? [s] : [];
 }
 
 function deviceKey(t) {
-return String(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    return String(t)
+        .toLowerCase()
+        .replace(/\+/g, " plus ")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
 }
 
 function makeKey(h) {
     if (h.id) {
         return "hardware:" + String(h.id).trim();
     }
-    return [h.device, (h.platform || ""), h.brand, (h.category || "")].join("||");
+    return [h.device, (h.platform || ""), h.brand, (h.category || ""), h.colour || ""].join("||");
 }
 
 function getHashKey() {
-const raw = (location.hash || "").replace(/^#/, "");
-if (!raw) return "";
-try { return decodeURIComponent(raw); } catch (e) { return raw; }
+    const raw = (location.hash || "").replace(/^#/, "");
+    if (!raw) return "";
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
 }
 
 function setHashKey(key) {
@@ -185,7 +189,7 @@ function resolveSeeAlsoToKey(entry) {
 
     if (!raw) return null;
 
-    let requestedName = raw;
+    let requestedName = norm(raw) === "psvr2" ? "PSVR2 CFI-ZVR1" : raw;
     let qualifier = "";
 
     const match = raw.match(/^(.*?)\s+\(([^)]+)\)\s*$/);
@@ -207,6 +211,10 @@ function resolveSeeAlsoToKey(entry) {
         ? String(entry.category || "").trim()
         : "";
 
+    let desiredColour = isObject
+        ? String(entry.colour || entry.color || "").trim()
+        : "";
+
     if (qualifier) {
         const parts = qualifier
             .split(",")
@@ -218,6 +226,15 @@ function resolveSeeAlsoToKey(entry) {
 
             if (platformAliases.has(token)) {
                 desiredPlatform = part;
+                continue;
+            }
+
+            const colourExists = DATA.some(h =>
+                norm(h.colour).split(/[\s\/,-]+/).includes(token)
+            );
+
+            if (colourExists) {
+                desiredColour = part;
                 continue;
             }
 
@@ -273,6 +290,12 @@ function resolveSeeAlsoToKey(entry) {
         );
     }
 
+    if (desiredColour) {
+        matches = matches.filter(x =>
+            norm(x.hard.colour).split(/[\s\/,-]+/).includes(norm(desiredColour))
+        );
+    }
+
     if (desiredCategory) {
         matches = matches.filter(x =>
             asArray(x.hard.category).some(
@@ -292,6 +315,14 @@ function resolveSeeAlsoToKey(entry) {
 
     if (exactMatches.length) {
         matches = exactMatches;
+    }
+
+    // When a colour-qualified short name also matches an accessory, prefer
+    // the most specific, shortest device model name (e.g. DualSense vs charger).
+    if (matches.length > 1 && desiredColour) {
+        const shortest = Math.min(...matches.map(x => deviceKey(x.hard.device).length));
+        const closest = matches.filter(x => deviceKey(x.hard.device).length === shortest);
+        if (closest.length === 1) matches = closest;
     }
 
     if (matches.length === 1) {
@@ -430,18 +461,20 @@ return escapedText.replace(/\b([A-Za-z]{2,5})\b/g, (m) => {
 }
 
 function notesOrTextHtml(x) {
-let s = escapeHtml(String(x ?? ""));
-s = genreAbbrHtmlize(s);
+    const source = String(x ?? "");
+    const terms = Object.keys(NOTE_ID_MAP).sort((a, b) => b.length - a.length);
+    const pattern = new RegExp(terms.join("|"), "g");
 
-const entries = Object.entries(NOTE_ID_MAP)
-    .sort((a, b) => b[0].length - a[0].length);
-
-for (const [term, id] of entries) {
-    const safeTerm = escapeHtml(term);
-    s = s.split(safeTerm).join(`<a class="note-link" href="../ps_info/ps_notes.html#${id}">${safeTerm}</a>`);
-}
-
-return s;
+    let result = "";
+    let previous = 0;
+    for (const match of source.matchAll(pattern)) {
+        const offset = match.index;
+        result += genreAbbrHtmlize(escapeHtml(source.slice(previous, offset)));
+        const term = match[0];
+        result += `<a class="note-link" href="../ps_info/ps_notes.html#${NOTE_ID_MAP[term]}">${escapeHtml(term)}</a>`;
+        previous = offset + term.length;
+    }
+    return result + genreAbbrHtmlize(escapeHtml(source.slice(previous)));
 }
 
 function makeMini(title, items, extraClass=""){
